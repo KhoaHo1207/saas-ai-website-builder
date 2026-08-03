@@ -6,6 +6,7 @@ import cookieParser from "cookie-parser";
 import { errorHandler, notFoundHandler } from "@/middlewares/index.js";
 import { env } from "@/config/env.js";
 import connectDB from "./config/connectdb.js";
+import { authRouter } from "@/modules/auth/index.js";
 
 const app: Express = express();
 
@@ -31,6 +32,8 @@ connectDB();
 app.get("/", (_req, res) => {
   res.json({ success: true, message: "Server is running" });
 });
+
+app.use("/api/auth", authRouter);
 
 // Register feature routers above this line.
 app.use(notFoundHandler);

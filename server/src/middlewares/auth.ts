@@ -1,10 +1,11 @@
 import type { NextFunction, Request, RequestHandler, Response } from "express";
-import jwt from "jsonwebtoken";
 import {
   ErrorCode,
   ForbiddenError,
   UnauthorizedError,
 } from "@/errors/index.js";
+import { verifyAccessToken } from "@/utils/jwt.js";
+import { AUTH_COOKIE } from "@/modules/auth/auth.cookies.js";
 
 export type AuthUser = {
   id: string;
@@ -19,18 +20,13 @@ declare global {
   }
 }
 
-type JwtPayload = {
-  sub: string;
-  role?: string;
-};
-
 function extractBearerToken(req: Request): string | null {
   const header = req.headers.authorization;
   if (header?.startsWith("Bearer ")) {
     return header.slice("Bearer ".length).trim();
   }
 
-  const cookieToken = req.cookies?.accessToken;
+  const cookieToken = req.cookies?.[AUTH_COOKIE.ACCESS];
   if (typeof cookieToken === "string" && cookieToken.length > 0) {
     return cookieToken;
   }
@@ -50,12 +46,7 @@ export const authenticate: RequestHandler = (req, _res, next) => {
       );
     }
 
-    const secret = process.env.JWT_SECRET;
-    if (!secret) {
-      throw new UnauthorizedError("JWT secret is not configured");
-    }
-
-    const decoded = jwt.verify(token, secret) as JwtPayload;
+    const decoded = verifyAccessToken(token);
 
     if (!decoded.sub) {
       throw new UnauthorizedError(
@@ -66,7 +57,6 @@ export const authenticate: RequestHandler = (req, _res, next) => {
 
     req.user = {
       id: decoded.sub,
-      ...(decoded.role !== undefined ? { role: decoded.role } : {}),
     };
 
     next();
