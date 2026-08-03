@@ -10,21 +10,28 @@ const baseCookieOptions: CookieOptions = {
   httpOnly: true,
   secure: env.isProd,
   sameSite: "lax",
-  path: "/",
 };
 
+/** Access cookie — gửi kèm mọi request API. */
 export const accessCookieOptions: CookieOptions = {
   ...baseCookieOptions,
-  maxAge: 60 * 60 * 1000, // 1h — khớp JWT_EXPIRES_IN mặc định
+  path: "/",
+  maxAge: env.ACCESS_TOKEN_MAX_AGE_MS,
 };
 
+/** Refresh cookie — chỉ gửi tới endpoint refresh. */
 export const refreshCookieOptions: CookieOptions = {
   ...baseCookieOptions,
-  maxAge: 7 * 24 * 60 * 60 * 1000, // 7d — khớp JWT_REFRESH_EXPIRES_IN mặc định
+  path: "/api/auth/refresh",
+  maxAge: env.REFRESH_TOKEN_MAX_AGE_MS,
 };
 
-/** Dùng khi logout để clear cookie. */
-export const clearCookieOptions: CookieOptions = {
-  ...baseCookieOptions,
+export const clearAccessCookieOptions: CookieOptions = {
+  ...accessCookieOptions,
+  maxAge: 0,
+};
+
+export const clearRefreshCookieOptions: CookieOptions = {
+  ...refreshCookieOptions,
   maxAge: 0,
 };
