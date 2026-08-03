@@ -6,7 +6,8 @@ Cấu trúc codebase server tại thời điểm hiện tại (Express 5 + TypeS
 
 ```
 server/
-├── .env                      # Biến môi trường (không commit)
+├── .env                      # Secrets local (không commit)
+├── .env.example              # Mẫu biến môi trường
 ├── .gitignore
 ├── error-handle.md           # Tài liệu hệ thống lỗi
 ├── structure.md              # File này — cấu trúc code
@@ -14,123 +15,164 @@ server/
 ├── pnpm-lock.yaml
 ├── tsconfig.json
 └── src/
-    ├── server.ts             # Entry point: load env, listen PORT
-    ├── app.ts                # Express app: middleware hệ thống + mount handlers
-    ├── errors/               # Lớp lỗi tập trung
-    │   ├── errorCodes.ts     # ErrorCode constants
-    │   ├── AppError.ts       # AppError + subclass HTTP
-    │   └── index.ts          # Re-export
-    └── middlewares/          # Middleware dùng chung toàn app
-        ├── asyncHandler.ts   # Bọc async route handler
-        ├── auth.ts           # authenticate / authorize (JWT)
-        ├── errorHandler.ts   # Global error middleware
-        ├── notFound.ts       # 404 catch-all
-        ├── validate.ts       # Validate body/query/params (Zod)
-        └── index.ts          # Re-export
+    ├── server.ts             # Bootstrap: connectDB → listen → graceful shutdown
+    ├── app.ts                # Express app only (middleware + routers)
+    ├── config/
+    │   ├── env.ts            # Load dotenv + object env tập trung
+    │   └── database.ts       # connectDB / disconnectDB
+    ├── types/
+    │   ├── auth-user.ts      # AuthUser type
+    │   └── express.d.ts      # Augment Request.user
+    ├── errors/
+    │   ├── errorCodes.ts
+    │   ├── AppError.ts
+    │   └── index.ts
+    ├── middlewares/
+    │   ├── asyncHandler.ts
+    │   ├── auth.ts           # authenticate / authorize
+    │   ├── errorHandler.ts
+    │   ├── notFound.ts
+    │   ├── validate.ts
+    │   └── index.ts
+    ├── models/
+    │   └── user.model.ts
+    ├── repositories/         # Shared DB access (không gắn 1 module)
+    │   └── user.repository.ts
+    ├── modules/
+    │   └── auth/
+    │       ├── auth.validation.ts  # Zod input
+    │       ├── auth.type.ts        # PublicUser, AuthTokens, LoginResult
+    │       ├── auth.dto.ts         # Map/transform (không đụng DB)
+    │       ├── auth.cookies.ts     # Cookie names + options
+    │       ├── auth.service.ts     # Business logic
+    │       ├── auth.controller.ts  # HTTP + set cookies
+    │       ├── auth.route.ts
+    │       └── index.ts            # export authRouter
+    └── utils/
+        ├── get-env.ts        # getEnv + durationToMs (không load dotenv)
+        ├── bcrypt.ts
+        └── jwt.ts
 ```
 
-## Vai trò từng phần
+## Vai trò từng lớp
 
 | Path | Vai trò |
 |------|---------|
-| `src/server.ts` | Bootstrap: `dotenv`, `app.listen(PORT)` |
-| `src/app.ts` | Tạo Express app, gắn cors/helmet/morgan/cookie/json, route health, `notFound` + `errorHandler` |
-| `src/errors/` | Định nghĩa mã lỗi + class lỗi operational |
-| `src/middlewares/` | Middleware dùng lại: auth, validate, error, 404 |
+| `server.ts` | Entry: DB ready rồi mới listen; SIGINT/SIGTERM shutdown |
+| `app.ts` | CORS, helmet, morgan, routers, 404, error handler |
+| `config/` | Env + database |
+| `types/` | Type toàn cục (Express Request) |
+| `errors/` | AppError + ErrorCode |
+| `middlewares/` | Cross-cutting HTTP |
+| `models/` | Mongoose schemas |
+| `repositories/` | Truy vấn DB dùng chung |
+| `modules/*` | Feature: route → controller → service → (dto + repository) |
+| `utils/` | Helper thuần |
+
+### Auth module — phân tầng
+
+```
+route → validate → controller → service → repository → model
+                       ↓              ↓
+                    cookies         dto (map response)
+```
+
+| File | Việc làm |
+|------|----------|
+| `validation` | Zod schemas |
+| `type` | Type DTO |
+| `dto` | `normalizeEmail`, `toPublicUser`, `toLoginResult`, … |
+| `repository` | `findByEmailWithPassword`, `create`, … |
+| `service` | Rule nghiệp vụ (login/register) |
+| `controller` | Set httpOnly cookie + JSON `{ user }` |
+| `cookies` | Options (access `/`, refresh `/api/auth/refresh`) |
 
 ## Luồng khởi động
 
 ```
+config/env.ts          → dotenv.config() + validate env
 server.ts
-  └─ dotenv.config()
-  └─ import app from app.ts
-  └─ app.listen(PORT)
+  ├─ await connectDB()
+  ├─ app.listen(PORT)
+  └─ SIGINT/SIGTERM → close HTTP → disconnectDB
 
 app.ts
-  ├─ cors / helmet / morgan / cookieParser
-  ├─ express.json / urlencoded
-  ├─ GET /  → health check
-  ├─ (feature routers — chưa có)
+  ├─ trust proxy (prod)
+  ├─ cors(FRONTEND_ORIGINS) / helmet / morgan / cookie / json
+  ├─ GET /health
+  ├─ /api/auth → authRouter
   ├─ notFoundHandler
   └─ errorHandler
 ```
 
-## Request lifecycle (hiện tại)
+## API hiện có
 
-```
-Request
-  → cors, helmet, morgan, cookieParser, body parsers
-  → route khớp? 
-       ├─ có  → handler (có thể dùng validate / authenticate / authorize)
-       │         └─ throw / next(err) → errorHandler → JSON lỗi
-       └─ không → notFoundHandler → NotFoundError → errorHandler → JSON 404
-```
+| Method | Path | Mô tả |
+|--------|------|--------|
+| `GET` | `/health` | Health check |
+| `POST` | `/api/auth/register` | Tạo user + set cookies + trả `{ user }` |
+| `POST` | `/api/auth/login` | Đăng nhập + set cookies + trả `{ user }` |
 
-## Module đã có / chưa có
+Tokens nằm trong **httpOnly cookies** (không trả JWT trong JSON body).
+
+## Đã có / chưa có
 
 ### Đã có
 
-- Bootstrap Express (`server.ts`, `app.ts`)
-- Hệ thống lỗi (`errors/`)
-- Middleware chung (`middlewares/`)
-- Tài liệu lỗi (`error-handle.md`)
+- Bootstrap production-oriented (await DB, graceful shutdown)
+- Env tập trung + `.env.example`
+- Error handling + Zod validate
+- User model + `userRepository`
+- Auth: **register**, **login** (cookies)
+- Docs: `error-handle.md`, `structure.md`
 
-### Chưa có (dự kiến khi phát triển tiếp)
+### Chưa có (tiếp theo)
 
-```
-src/
-  config/           # Kết nối DB, env schema, constants
-  models/           # Mongoose models
-  modules/          # Feature theo domain (auth, project, ...)
-    auth/
-      auth.routes.ts
-      auth.controller.ts
-      auth.service.ts
-      auth.schema.ts
-  utils/            # Helper (jwt, hash, ...)
-  types/            # Type toàn cục (nếu tách khỏi middleware)
-```
+- `POST /api/auth/refresh`, logout, me
+- Rate limit auth
+- Role trên User (middleware `authorize` đã sẵn)
+- Feature modules khác (project, website, …)
+- Tests / ESLint config
 
-## Scripts (`package.json`)
+## Scripts
 
 | Script | Mục đích |
 |--------|----------|
-| `pnpm dev` | Chạy dev với `tsx watch` |
-| `pnpm build` | `tsc` + `tsc-alias` → `dist/` |
-| `pnpm start` | Chạy `dist/server.js` |
-| `pnpm typecheck` | Kiểm tra TypeScript không emit |
+| `pnpm dev` | `tsx watch src/server.ts` |
+| `pnpm build` | `tsc` + `tsc-alias` |
+| `pnpm start` | `node dist/server.js` |
+| `pnpm typecheck` | `tsc --noEmit` |
 
 ## Path alias
 
-Trong `tsconfig.json`:
-
 ```json
-"paths": {
-  "@/*": ["./src/*"]
-}
+"paths": { "@/*": ["./src/*"] }
 ```
 
-Hiện các import trong `src/` đang dùng relative path kèm đuôi `.js` (ESM / `nodenext`).
+Import dùng `@/` + đuôi `.js` (ESM / `nodenext`). Build rewrite bằng `tsc-alias`.
 
-## Stack chính
+## Stack
 
 | Package | Dùng cho |
 |---------|----------|
-| `express` | HTTP server |
-| `zod` | Validate input |
-| `mongoose` | MongoDB ODM (chưa wire connect) |
-| `jsonwebtoken` | Auth JWT |
-| `bcryptjs` | Hash password (chưa dùng) |
-| `cors` / `helmet` / `morgan` / `cookie-parser` | Middleware HTTP |
-| `dotenv` | Load `.env` |
+| `express` | HTTP |
+| `zod` | Validate |
+| `mongoose` | MongoDB |
+| `jsonwebtoken` | JWT |
+| `bcryptjs` | Password hash |
+| `cors` / `helmet` / `morgan` / `cookie-parser` | HTTP middleware |
+| `dotenv` | Load `.env` (trong `config/env.ts`) |
 
-## Env liên quan (`.env`)
+## Env (`.env` / `.env.example`)
 
 | Biến | Mục đích |
 |------|----------|
-| `NODE_ENV` | `development` / `production` (ảnh hưởng CORS + stack trong error response) |
-| `PORT` | Port listen |
-| `FRONTEND_DEV_ORIGINS` / `FRONTEND_PROD_ORIGINS` | CORS origins |
-| `DATABASE_URL` | Mongo connection string (chưa kết nối trong code) |
+| `NODE_ENV` | `development` / `production` |
+| `PORT` | Listen port |
+| `FRONTEND_DEV_ORIGINS` | CORS (dev, comma-separated) |
+| `FRONTEND_PROD_ORIGINS` | CORS (prod, bắt buộc khi `isProd`) |
+| `MONGODB_URI` | Mongo connection |
 | `JWT_SECRET` / `JWT_EXPIRES_IN` | Access token |
 | `JWT_REFRESH_SECRET` / `JWT_REFRESH_EXPIRES_IN` | Refresh token |
+
+Đọc qua `env` — feature code không gọi `process.env` trực tiếp.

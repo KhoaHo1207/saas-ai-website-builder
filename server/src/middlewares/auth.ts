@@ -6,19 +6,9 @@ import {
 } from "@/errors/index.js";
 import { verifyAccessToken } from "@/utils/jwt.js";
 import { AUTH_COOKIE } from "@/modules/auth/auth.cookies.js";
+import type { AuthUser } from "@/types/auth-user.js";
 
-export type AuthUser = {
-  id: string;
-  role?: string;
-};
-
-declare global {
-  namespace Express {
-    interface Request {
-      user?: AuthUser;
-    }
-  }
-}
+export type { AuthUser };
 
 function extractBearerToken(req: Request): string | null {
   const header = req.headers.authorization;
@@ -55,9 +45,8 @@ export const authenticate: RequestHandler = (req, _res, next) => {
       );
     }
 
-    req.user = {
-      id: decoded.sub,
-    };
+    const user: AuthUser = { id: decoded.sub };
+    req.user = user;
 
     next();
   } catch (error) {

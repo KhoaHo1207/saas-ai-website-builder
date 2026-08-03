@@ -11,6 +11,7 @@ import {
   BadRequestError,
   NotFoundError,
 } from "@/errors/index.js";
+import { env } from "@/config/env.js";
 
 type ErrorBody = {
   success: false;
@@ -149,7 +150,7 @@ function normalizeError(error: unknown): AppError {
 
 export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
   const normalized = normalizeError(err);
-  const isDev = process.env.NODE_ENV !== "production";
+  const isDev = !env.isProd;
 
   if (!normalized.isOperational || normalized.statusCode >= 500) {
     console.error("[error]", {

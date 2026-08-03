@@ -1,14 +1,27 @@
-import { User } from "@/models/user.model.js";
-import { comparePassword } from "@/utils/bcrypt.js";
+import { comparePassword, hashPassword } from "@/utils/bcrypt.js";
 import { signAccessToken, signRefreshToken } from "@/utils/jwt.js";
-import { ErrorCode, UnauthorizedError } from "@/errors/index.js";
-import type { LoginBody, LoginResult } from "./auth.type.js";
+import {
+  ConflictError,
+  ErrorCode,
+  UnauthorizedError,
+} from "@/errors/index.js";
+import { userRepository } from "@/repositories/user.repository.js";
+import {
+  normalizeEmail,
+  toAuthTokens,
+  toCreateUserData,
+  toLoginResult,
+} from "./auth.dto.js";
+import type { LoginBody, LoginResult, RegisterBody } from "./auth.type.js";
+
+function issueTokensForUser(userId: string) {
+  return toAuthTokens(signAccessToken(userId), signRefreshToken(userId));
+}
 
 export const authService = {
   async login(input: LoginBody): Promise<LoginResult> {
-    const email = input.email.toLowerCase().trim();
-
-    const user = await User.findOne({ email }).select("+password");
+    const email = normalizeEmail(input.email);
+    const user = await userRepository.findByEmailWithPassword(email);
 
     if (!user) {
       throw new UnauthorizedError(
@@ -29,18 +42,21 @@ export const authService = {
       );
     }
 
-    const tokens = {
-      accessToken: signAccessToken(user.id),
-      refreshToken: signRefreshToken(user.id),
-    };
+    return toLoginResult(user, issueTokensForUser(user.id));
+  },
 
-    return {
-      user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-      },
-      tokens,
-    };
+  async register(input: RegisterBody): Promise<LoginResult> {
+    const email = normalizeEmail(input.email);
+
+    if (await userRepository.existsByEmail(email)) {
+      throw new ConflictError("Email already registered");
+    }
+
+    const hashedPassword = await hashPassword(input.password);
+    const user = await userRepository.create(
+      toCreateUserData(input, hashedPassword)
+    );
+
+    return toLoginResult(user, issueTokensForUser(user.id));
   },
 };
