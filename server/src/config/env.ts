@@ -34,9 +34,23 @@ export const env = {
   JWT_EXPIRES_IN,
   JWT_REFRESH_SECRET: getEnv("JWT_REFRESH_SECRET"),
   JWT_REFRESH_EXPIRES_IN,
+
   ACCESS_TOKEN_MAX_AGE_MS: durationToMs(JWT_EXPIRES_IN, 60 * 60 * 1000),
   REFRESH_TOKEN_MAX_AGE_MS: durationToMs(
     JWT_REFRESH_EXPIRES_IN,
     7 * 24 * 60 * 60 * 1000
   ),
+
+  SMTP_KEY: getEnv("SMTP_KEY"),
+  SMTP_SERVER: getEnv("SMTP_SERVER"),
+  SMTP_PORT: Number(getEnv("SMTP_PORT")),
+  SMTP_FROM: getEnv("SMTP_FROM"),
+  SMTP_LOGIN: getEnv("SMTP_LOGIN"),
+
+  APP_NAME: getEnv("APP_NAME", "Builder AI"),
+  APP_LOGO_URL: getEnv(
+    "APP_LOGO_URL",
+    `${FRONTEND_ORIGINS[0] ?? "http://localhost:3000"}/logo.svg`
+  ),
+  APP_SUPPORT_EMAIL: getEnv("APP_SUPPORT_EMAIL", "support@builderai.app"),
 } as const;

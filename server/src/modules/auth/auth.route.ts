@@ -1,6 +1,10 @@
 import { Router } from "express";
 import { validate } from "@/middlewares/index.js";
-import { loginBodySchema, registerBodySchema } from "./auth.validation.js";
+import {
+  loginBodySchema,
+  registerBodySchema,
+  verifyEmailBodySchema,
+} from "./auth.validation.js";
 import { authController } from "./auth.controller.js";
 
 const authRouter = Router();
@@ -17,4 +21,11 @@ authRouter.post(
   authController.register
 );
 
+authRouter.post("/logout", authController.logout);
+
+authRouter.post(
+  "/verify-email",
+  validate({ body: verifyEmailBodySchema }),
+  authController.verifyEmail
+);
 export default authRouter;

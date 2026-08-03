@@ -22,7 +22,7 @@ export const accessCookieOptions: CookieOptions = {
 /** Refresh cookie — chỉ gửi tới endpoint refresh. */
 export const refreshCookieOptions: CookieOptions = {
   ...baseCookieOptions,
-  path: "/api/auth/refresh",
+  path: "/api/v1/auth/refresh",
   maxAge: env.REFRESH_TOKEN_MAX_AGE_MS,
 };
 

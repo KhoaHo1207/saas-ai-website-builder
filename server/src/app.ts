@@ -31,7 +31,7 @@ app.get("/health", (_req, res) => {
   res.json({ success: true, message: "OK" });
 });
 
-app.use("/api/auth", authRouter);
+app.use("/api/v1/auth", authRouter);
 
 app.use(notFoundHandler);
 app.use(errorHandler);
