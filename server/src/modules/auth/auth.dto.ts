@@ -8,12 +8,10 @@ import type {
 
 type UserLike = Pick<UserDocument, "id" | "name" | "email">;
 
-/** Chuẩn hóa email trước khi query / lưu DB. */
 export function normalizeEmail(email: string): string {
   return email.toLowerCase().trim();
 }
 
-/** Map User document → DTO public (không lộ password). */
 export function toPublicUser(user: UserLike): PublicUser {
   return {
     id: user.id,
@@ -36,18 +34,29 @@ export function toLoginResult(user: UserLike, tokens: AuthTokens): LoginResult {
   };
 }
 
-/** Map RegisterBody + password đã hash → payload tạo User. */
 export function toCreateUserData(
   input: RegisterBody,
-  hashedPassword: string
+  hashedPassword: string,
+  verification: {
+    otp: string;
+    expiresAt: Date;
+  }
 ): {
   name: string;
   email: string;
   password: string;
+  verified: boolean;
+  verificationOTP: string;
+  verificationOTPExpiresAt: Date;
+  verificationOTPFailedAttempts: number;
 } {
   return {
     name: input.name.trim(),
     email: normalizeEmail(input.email),
     password: hashedPassword,
+    verified: false,
+    verificationOTP: verification.otp,
+    verificationOTPExpiresAt: verification.expiresAt,
+    verificationOTPFailedAttempts: 0,
   };
 }

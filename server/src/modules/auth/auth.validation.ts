@@ -13,5 +13,11 @@ export const registerBodySchema = z.object({
     .min(8, { message: "Password must be at least 8 characters" }),
 });
 
+export const verifyEmailBodySchema = z.object({
+  email: z.email({ error: "Invalid email address" }),
+  otp: z.string().min(1, { message: "OTP is required" }),
+});
+
 export type LoginBody = z.infer<typeof loginBodySchema>;
 export type RegisterBody = z.infer<typeof registerBodySchema>;
+export type VerifyEmailBody = z.infer<typeof verifyEmailBodySchema>;
