@@ -1,0 +1,72 @@
+# Dependencies
+node_modules/
+
+# Build output
+.next/
+out/
+dist/
+build/
+
+# Coverage
+coverage/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Lock files (nếu không muốn format)
+package-lock.json
+pnpm-lock.yaml
+yarn.lock
+bun.lock
+bun.lockb
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Generated files
+*.min.js
+*.min.css
+*.generated.*
+generated/
+
+# Cache
+.cache/
+.turbo/
+.vercel/
+.eslintcache
+
+# Static assets
+public/**/*.min.js
+public/**/*.min.css
+
+# Editor
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Prisma
+prisma/migrations/
+
+# Uploads
+uploads/
+tmp/
+temp/
+
+# Storybook
+storybook-static/
+
+# Next.js generated types
+.next/types/
+
+# Package manager stores
+.pnpm-store/
