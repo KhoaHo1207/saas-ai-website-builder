@@ -6,7 +6,7 @@ import type {
   RegisterBody,
 } from "./auth.type.js";
 
-type UserLike = Pick<UserDocument, "id" | "name" | "email">;
+export type UserLike = Pick<UserDocument, "id" | "name" | "email">;
 
 export function normalizeEmail(email: string): string {
   return email.toLowerCase().trim();
