@@ -3,16 +3,18 @@ import cors from "cors";
 import helmet from "helmet";
 import morgan from "morgan";
 import cookieParser from "cookie-parser";
-import { errorHandler, notFoundHandler } from "./middlewares/index.js";
+import { errorHandler, notFoundHandler } from "@/middlewares/index.js";
+import { env } from "@/config/env.js";
+import connectDB from "./config/connectdb.js";
 
 const app: Express = express();
 
 app.use(
   cors({
     origin:
-      process.env.NODE_ENV === "production"
-        ? process.env.FRONTEND_PROD_ORIGINS?.split(",")
-        : process.env.FRONTEND_DEV_ORIGINS?.split(","),
+      env.NODE_ENV === "production"
+        ? env.FRONTEND_PROD_ORIGINS?.split(",")
+        : env.FRONTEND_DEV_ORIGINS?.split(","),
     credentials: true,
     methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
@@ -23,6 +25,8 @@ app.use(morgan("dev"));
 app.use(cookieParser());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+
+connectDB();
 
 app.get("/", (_req, res) => {
   res.json({ success: true, message: "Server is running" });

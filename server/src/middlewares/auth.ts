@@ -1,6 +1,10 @@
 import type { NextFunction, Request, RequestHandler, Response } from "express";
 import jwt from "jsonwebtoken";
-import { ErrorCode, ForbiddenError, UnauthorizedError } from "../errors/index.js";
+import {
+  ErrorCode,
+  ForbiddenError,
+  UnauthorizedError,
+} from "@/errors/index.js";
 
 export type AuthUser = {
   id: string;
@@ -40,7 +44,10 @@ export const authenticate: RequestHandler = (req, _res, next) => {
     const token = extractBearerToken(req);
 
     if (!token) {
-      throw new UnauthorizedError("Access token is missing", ErrorCode.TOKEN_MISSING);
+      throw new UnauthorizedError(
+        "Access token is missing",
+        ErrorCode.TOKEN_MISSING
+      );
     }
 
     const secret = process.env.JWT_SECRET;
@@ -51,7 +58,10 @@ export const authenticate: RequestHandler = (req, _res, next) => {
     const decoded = jwt.verify(token, secret) as JwtPayload;
 
     if (!decoded.sub) {
-      throw new UnauthorizedError("Invalid access token", ErrorCode.TOKEN_INVALID);
+      throw new UnauthorizedError(
+        "Invalid access token",
+        ErrorCode.TOKEN_INVALID
+      );
     }
 
     req.user = {

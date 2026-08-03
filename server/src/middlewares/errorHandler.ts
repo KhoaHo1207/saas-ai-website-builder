@@ -10,7 +10,7 @@ import {
   ConflictError,
   BadRequestError,
   NotFoundError,
-} from "../errors/index.js";
+} from "@/errors/index.js";
 
 type ErrorBody = {
   success: false;
@@ -35,7 +35,8 @@ function getErrorName(error: unknown): string {
 
 function getErrorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;
-  if (isRecord(error) && typeof error.message === "string") return error.message;
+  if (isRecord(error) && typeof error.message === "string")
+    return error.message;
   return "Unexpected error";
 }
 
@@ -71,13 +72,22 @@ function normalizeError(error: unknown): AppError {
 
   // JWT errors (jsonwebtoken)
   if (name === "TokenExpiredError") {
-    return new UnauthorizedError("Access token has expired", ErrorCode.TOKEN_EXPIRED);
+    return new UnauthorizedError(
+      "Access token has expired",
+      ErrorCode.TOKEN_EXPIRED
+    );
   }
   if (name === "JsonWebTokenError") {
-    return new UnauthorizedError("Invalid access token", ErrorCode.TOKEN_INVALID);
+    return new UnauthorizedError(
+      "Invalid access token",
+      ErrorCode.TOKEN_INVALID
+    );
   }
   if (name === "NotBeforeError") {
-    return new UnauthorizedError("Access token is not active yet", ErrorCode.TOKEN_INVALID);
+    return new UnauthorizedError(
+      "Access token is not active yet",
+      ErrorCode.TOKEN_INVALID
+    );
   }
 
   // Mongoose CastError (invalid ObjectId, etc.)
