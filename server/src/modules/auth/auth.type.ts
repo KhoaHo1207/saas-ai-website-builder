@@ -1,10 +1,7 @@
 export type { LoginBody, RegisterBody } from "./auth.validation.js";
+export type { PublicUser } from "@/modules/user/user.type.js";
 
-export type PublicUser = {
-  id: string;
-  name: string;
-  email: string;
-};
+import type { PublicUser } from "@/modules/user/user.type.js";
 
 export type AuthTokens = {
   accessToken: string;

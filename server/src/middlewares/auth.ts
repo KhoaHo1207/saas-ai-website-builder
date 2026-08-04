@@ -5,10 +5,11 @@ import {
   UnauthorizedError,
 } from "@/errors/index.js";
 import { verifyAccessToken } from "@/utils/jwt.js";
-import { AUTH_COOKIE } from "@/modules/auth/auth.cookies.js";
+import { AUTH_COOKIE } from "@/constants/auth-cookies.js";
 import type { AuthUser } from "@/types/auth-user.js";
+import type { AuthenticatedRequest } from "@/types/authenticated-request.js";
 
-export type { AuthUser };
+export type { AuthUser, AuthenticatedRequest };
 
 function extractBearerToken(req: Request): string | null {
   const header = req.headers.authorization;
@@ -24,7 +25,16 @@ function extractBearerToken(req: Request): string | null {
   return null;
 }
 
-/** Requires a valid JWT (Authorization: Bearer <token> or accessToken cookie). */
+function assertAuthUser(user: AuthUser | undefined): asserts user is AuthUser {
+  if (!user?.id || typeof user.id !== "string" || user.id.trim() === "") {
+    throw new UnauthorizedError(
+      "Invalid access token payload",
+      ErrorCode.TOKEN_INVALID
+    );
+  }
+}
+
+/** Requires a valid JWT with non-empty `sub` (user id). */
 export const authenticate: RequestHandler = (req, _res, next) => {
   try {
     const token = extractBearerToken(req);
@@ -37,16 +47,18 @@ export const authenticate: RequestHandler = (req, _res, next) => {
     }
 
     const decoded = verifyAccessToken(token);
+    const userId = typeof decoded.sub === "string" ? decoded.sub.trim() : "";
 
-    if (!decoded.sub) {
+    if (!userId) {
       throw new UnauthorizedError(
-        "Invalid access token",
+        "Access token is missing user id",
         ErrorCode.TOKEN_INVALID
       );
     }
 
-    const user: AuthUser = { id: decoded.sub };
-    req.user = user;
+    const user: AuthUser = { id: userId };
+    assertAuthUser(user);
+    (req as AuthenticatedRequest).user = user;
 
     next();
   } catch (error) {
@@ -57,13 +69,10 @@ export const authenticate: RequestHandler = (req, _res, next) => {
 /** Requires the authenticated user to have one of the allowed roles. */
 export const authorize = (...roles: string[]): RequestHandler => {
   return (req: Request, _res: Response, next: NextFunction) => {
-    if (!req.user) {
-      return next(
-        new UnauthorizedError("Authentication required", ErrorCode.UNAUTHORIZED)
-      );
-    }
+    const user = (req as AuthenticatedRequest).user;
+    assertAuthUser(user);
 
-    if (roles.length > 0 && !roles.includes(req.user.role ?? "")) {
+    if (roles.length > 0 && !roles.includes(user.role ?? "")) {
       return next(new ForbiddenError("Insufficient permissions"));
     }
 

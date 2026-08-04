@@ -1,10 +1,8 @@
 import type { CookieOptions } from "express";
 import { env } from "@/config/env.js";
+import { AUTH_COOKIE } from "@/constants/auth-cookies.js";
 
-export const AUTH_COOKIE = {
-  ACCESS: "accessToken",
-  REFRESH: "refreshToken",
-} as const;
+export { AUTH_COOKIE };
 
 const baseCookieOptions: CookieOptions = {
   httpOnly: true,

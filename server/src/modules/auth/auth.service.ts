@@ -1,11 +1,7 @@
 import { comparePassword, hashPassword } from "@/utils/bcrypt.js";
 import { signAccessToken, signRefreshToken } from "@/utils/jwt.js";
 import { generateOtp, otpExpiresAt } from "@/utils/otp.js";
-import {
-  ConflictError,
-  ErrorCode,
-  UnauthorizedError,
-} from "@/errors/index.js";
+import { ConflictError, ErrorCode, UnauthorizedError } from "@/errors/index.js";
 import { userRepository } from "@/repositories/user.repository.js";
 import { sendVerificationEmail } from "./auth.mail.js";
 import {

@@ -1,18 +1,19 @@
 import type { NextFunction, Request, RequestHandler, Response } from "express";
 
-type AsyncRequestHandler = (
-  req: Request,
+type AsyncHandlerFn<Req extends Request = Request> = (
+  req: Req,
   res: Response,
   next: NextFunction
-) => Promise<unknown>;
+) => Promise<unknown> | unknown;
 
 /**
  * Wraps async route handlers so rejected promises are forwarded to the error middleware.
- * Express 5 catches async errors automatically; this remains useful for Express 4
- * compatibility and for handlers that intentionally throw outside the promise chain.
+ * Pass AuthenticatedRequest for routes behind `authenticate`.
  */
-export const asyncHandler = (handler: AsyncRequestHandler): RequestHandler => {
+export const asyncHandler = <Req extends Request = Request>(
+  handler: AsyncHandlerFn<Req>
+): RequestHandler => {
   return (req, res, next) => {
-    Promise.resolve(handler(req, res, next)).catch(next);
+    Promise.resolve(handler(req as Req, res, next)).catch(next);
   };
 };
