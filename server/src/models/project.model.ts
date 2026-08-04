@@ -1,4 +1,4 @@
-import mongoose, { type HydratedDocument, model, Schema } from "mongoose";
+import { type HydratedDocument, type Types, model, Schema } from "mongoose";
 
 export interface IMessage {
   role: "user" | "assistant";
@@ -46,19 +46,28 @@ const plannedFileSchema = new Schema<IPlannedFile>(
   }
 );
 
+/** File trong project: key = path, value = metadata + content. */
+export type ProjectFileEntry = {
+  content: string;
+};
+
+export type ProjectFiles = Record<string, ProjectFileEntry>;
+
 export interface IProject {
   name: string;
   description: string;
-  files: {};
+  files: ProjectFiles;
   messages: IMessage[];
   version: number;
-  owner: Schema.Types.ObjectId;
+  owner: Types.ObjectId;
   published: boolean;
   status: "pending" | "generating" | "revising" | "completed" | "failed";
   filesPlanned: IPlannedFile[];
   filesGenerated: string[];
   currentFile: string | null;
   error: string | null;
+  createdAt?: Date;
+  updatedAt?: Date;
 }
 
 export type ProjectDocument = HydratedDocument<IProject>;

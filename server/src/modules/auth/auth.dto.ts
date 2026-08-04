@@ -1,23 +1,11 @@
-import type { UserDocument } from "@/models/user.model.js";
-import type {
-  AuthTokens,
-  LoginResult,
-  PublicUser,
-  RegisterBody,
-} from "./auth.type.js";
-
-export type UserLike = Pick<UserDocument, "id" | "name" | "email">;
+import type { AuthTokens, LoginResult, RegisterBody } from "./auth.type.js";
+import {
+  toPublicUser,
+  type UserLike,
+} from "@/modules/user/user.dto.js";
 
 export function normalizeEmail(email: string): string {
   return email.toLowerCase().trim();
-}
-
-export function toPublicUser(user: UserLike): PublicUser {
-  return {
-    id: user.id,
-    name: user.name,
-    email: user.email,
-  };
 }
 
 export function toAuthTokens(

@@ -2,65 +2,85 @@
 
 Cấu trúc codebase server tại thời điểm hiện tại (Express 5 + TypeScript + Zod + Mongoose + JWT).
 
-**Đánh giá:** Tổ chức theo **modular monolith** đã đạt chuẩn production cho giai đoạn hiện tại (tách lớp rõ, bootstrap/env/error/mail đúng hướng). Phần còn lại chủ yếu là feature chưa làm (refresh token endpoint, rate limit, tests) — không phải sai kiến trúc.
+**Đánh giá:** Tổ chức **modular monolith đạt chuẩn production** cho giai đoạn hiện tại. Đã dọn dependency ngược (middleware → feature), đưa `PublicUser` về module `user`, thống nhất import barrel middleware/errors.
 
 ## Cây thư mục
 
 ```
 server/
-├── .env                      # Secrets local (không commit)
-├── .env.example              # Mẫu biến môi trường
+├── .env
+├── .env.example
 ├── .gitignore
-├── error-handle.md           # Tài liệu hệ thống lỗi
-├── structure.md              # File này — cấu trúc code
+├── error-handle.md
+├── structure.md                 # File này
 ├── package.json
 ├── pnpm-lock.yaml
 ├── tsconfig.json
 └── src/
-    ├── server.ts             # Bootstrap: connectDB → listen → graceful shutdown
-    ├── app.ts                # Express only: middleware + mount routers
+    ├── server.ts                # Bootstrap: await DB → listen → shutdown
+    ├── app.ts                   # Express only + mount routers
     ├── config/
-    │   ├── env.ts            # dotenv + object env tập trung
-    │   └── database.ts       # connectDB / disconnectDB
+    │   ├── env.ts
+    │   └── database.ts
+    ├── constants/
+    │   └── auth-cookies.ts      # Tên cookie (dùng chung middleware + auth)
     ├── types/
-    │   ├── auth-user.ts      # AuthUser
-    │   └── express.d.ts      # Augment Request.user
+    │   ├── auth-user.ts         # { id, role? }
+    │   ├── authenticated-request.ts
+    │   └── express.d.ts         # Request.user?
     ├── errors/
     │   ├── errorCodes.ts
     │   ├── AppError.ts
     │   └── index.ts
     ├── middlewares/
     │   ├── asyncHandler.ts
-    │   ├── auth.ts           # authenticate / authorize
+    │   ├── auth.ts              # authenticate / authorize
     │   ├── errorHandler.ts
     │   ├── notFound.ts
     │   ├── validate.ts
     │   └── index.ts
     ├── models/
-    │   └── user.model.ts
-    ├── repositories/         # Shared DB access
-    │   └── user.repository.ts
+    │   ├── user.model.ts
+    │   └── project.model.ts
+    ├── repositories/
+    │   ├── user.repository.ts
+    │   └── project.repository.ts
     ├── lib/
-    │   └── mailer.ts         # Nodemailer low-level (sendEmail)
+    │   └── mailer.ts            # Nodemailer low-level
     ├── templates/
     │   └── email/
-    │       ├── layout.ts     # Layout brand + logo + footer
+    │       ├── layout.ts
     │       ├── verification.ts
-    │       ├── utils.ts      # escapeHtml
+    │       ├── utils.ts
     │       └── index.ts
     ├── modules/
-    │   └── auth/
-    │       ├── auth.validation.ts
-    │       ├── auth.type.ts
-    │       ├── auth.dto.ts         # Map/transform (không đụng DB)
-    │       ├── auth.cookies.ts
-    │       ├── auth.mail.ts        # Gửi mail verify (dùng templates)
-    │       ├── auth.service.ts
-    │       ├── auth.controller.ts
-    │       ├── auth.route.ts
+    │   ├── auth/
+    │   │   ├── auth.validation.ts
+    │   │   ├── auth.type.ts
+    │   │   ├── auth.dto.ts
+    │   │   ├── auth.cookies.ts
+    │   │   ├── auth.mail.ts
+    │   │   ├── auth.service.ts
+    │   │   ├── auth.controller.ts
+    │   │   ├── auth.route.ts
+    │   │   └── index.ts
+    │   ├── user/
+    │   │   ├── user.type.ts     # PublicUser (domain user)
+    │   │   ├── user.dto.ts      # toPublicUser
+    │   │   ├── user.service.ts
+    │   │   ├── user.controller.ts
+    │   │   ├── user.route.ts
+    │   │   └── index.ts
+    │   └── project/
+    │       ├── project.validation.ts
+    │       ├── project.type.ts
+    │       ├── project.dto.ts
+    │       ├── project.service.ts
+    │       ├── project.controller.ts
+    │       ├── project.route.ts
     │       └── index.ts
     └── utils/
-        ├── get-env.ts        # getEnv + durationToMs
+        ├── get-env.ts
         ├── bcrypt.ts
         ├── jwt.ts
         └── otp.ts
@@ -70,113 +90,91 @@ server/
 
 | Path | Vai trò |
 |------|---------|
-| `server.ts` | Entry: await DB → listen; SIGINT/SIGTERM shutdown |
+| `server.ts` | Entry: connect DB → listen; graceful shutdown |
 | `app.ts` | CORS, helmet, morgan, routers, 404, error handler |
 | `config/` | Env + database |
-| `types/` | Type toàn cục (Express Request) |
+| `constants/` | Hằng số dùng chung (không phụ thuộc feature) |
+| `types/` | Express augmentation + `AuthenticatedRequest` |
 | `errors/` | AppError + ErrorCode |
 | `middlewares/` | Cross-cutting HTTP |
 | `models/` | Mongoose schemas |
-| `repositories/` | Truy vấn DB dùng chung (`User` không gắn riêng auth) |
-| `lib/` | Integration hạ tầng (SMTP mailer) |
-| `templates/email/` | HTML/text email (layout + từng loại mail) |
-| `modules/*` | Feature: route → controller → service |
-| `utils/` | Helper thuần (env, hash, jwt, otp) |
+| `repositories/` | DB access dùng chung |
+| `lib/` | Integration hạ tầng (SMTP) |
+| `templates/email/` | HTML/text email |
+| `modules/*` | Feature: route → controller → service → dto |
+| `utils/` | Helper thuần |
 
-### Auth module — phân tầng
+### Quy ước module
 
 ```
 route → validate → controller → service → repository → model
                        ↓              ↓
-                    cookies         dto
+                    cookies/HTTP    dto (map)
                                       ↓
-                               auth.mail → templates/email → lib/mailer
+                         (auth) mail → templates → lib/mailer
 ```
 
-| File | Việc làm |
-|------|----------|
-| `validation` | Zod: login / register / verify-email |
-| `type` | `PublicUser`, `AuthTokens`, `LoginResult` |
-| `dto` | `normalizeEmail`, `toPublicUser`, `toCreateUserData`, … |
-| `cookies` | httpOnly cookies; refresh path `/api/v1/auth/refresh` |
-| `mail` | `sendVerificationEmail` |
-| `service` | login / register (+ OTP mail) / verifyEmail |
-| `controller` | HTTP + set/clear cookies |
-| `route` | Mount endpoints |
-| `repository` | `findByEmail*`, `create`, `updateById`, `deleteById` |
+- Barrel `index.ts` chỉ export router.
+- Protected routes: `authenticate` + handler typed `AuthenticatedRequest` → `req.user.id: string`.
+- `PublicUser` thuộc **user** module; auth import từ user (không ngược lại).
+- Cookie **names** nằm `constants/`; cookie **options** nằm `auth.cookies.ts`.
 
 ## Luồng khởi động
 
 ```
-config/env.ts          → dotenv.config() + validate env
+config/env.ts → dotenv + validate env
 server.ts
   ├─ await connectDB()
   ├─ app.listen(PORT)
-  └─ SIGINT/SIGTERM → close HTTP → disconnectDB
+  └─ SIGINT/SIGTERM → close → disconnectDB
 
 app.ts
   ├─ trust proxy (prod)
-  ├─ cors(FRONTEND_ORIGINS) / helmet / morgan / cookie / json
+  ├─ cors / helmet / morgan / cookie / json
   ├─ GET /health
-  ├─ /api/v1/auth → authRouter
+  ├─ /api/v1/auth     → authRouter
+  ├─ /api/v1/user     → userRouter
+  ├─ /api/v1/project  → projectRouter
   ├─ notFoundHandler
   └─ errorHandler
 ```
 
 ## API hiện có
 
-Prefix auth: **`/api/v1/auth`**
-
-| Method | Path | Mô tả |
-|--------|------|--------|
-| `GET` | `/health` | Health check |
-| `POST` | `/api/v1/auth/register` | Tạo user + gửi OTP email (chưa login) |
-| `POST` | `/api/v1/auth/verify-email` | Xác thực OTP |
-| `POST` | `/api/v1/auth/login` | Login (yêu cầu verified) + set cookies + `{ user }` |
-| `POST` | `/api/v1/auth/logout` | Clear auth cookies |
+| Method | Path | Auth | Mô tả |
+|--------|------|------|--------|
+| `GET` | `/health` | — | Health check |
+| `POST` | `/api/v1/auth/register` | — | Tạo user + gửi OTP email |
+| `POST` | `/api/v1/auth/verify-email` | — | Xác thực OTP |
+| `POST` | `/api/v1/auth/login` | — | Login (cần verified) + httpOnly cookies |
+| `POST` | `/api/v1/auth/logout` | — | Clear cookies |
+| `GET` | `/api/v1/user/me` | ✓ | Profile hiện tại |
+| `POST` | `/api/v1/project` | ✓ | Tạo project từ prompt |
+| `GET` | `/api/v1/project` | ✓ | List project của user |
+| `GET` | `/api/v1/project/:projectId` | ✓ | Detail (+ files flatten) |
 
 Tokens nằm trong **httpOnly cookies** (không trả JWT trong JSON body).
 
-### Luồng register → verify → login
-
-```
-POST /register
-  → hash password + generate OTP
-  → userRepository.create
-  → sendVerificationEmail (template)
-  → nếu mail fail: delete user + throw
-
-POST /verify-email
-  → check OTP / expiry / attempts
-  → verified = true
-
-POST /login
-  → check credentials + verified
-  → set access/refresh cookies
-```
-
 ## Đã có / chưa có
 
-### Đã có (kiến trúc + auth core)
+### Đã có
 
-- Bootstrap production-oriented (await DB, graceful shutdown)
-- Env tập trung + `.env.example` (SMTP, APP_*)
-- Error handling + Zod validate
-- User model + `userRepository`
-- Auth: register, verify-email, login, logout
-- Email: `lib/mailer` + `templates/email` + `auth.mail`
+- Bootstrap production-oriented
+- Env tập trung + `.env.example`
+- Errors + Zod validate + AuthenticatedRequest
+- Auth: register / verify / login / logout + email templates
+- User: `GET /me`
+- Project: create / list / detail (AI generation pipeline TODO)
 - Docs: `error-handle.md`, `structure.md`
 
-### Chưa có (feature / hardening — không chặn kiến trúc)
+### Chưa có (feature — không chặn kiến trúc)
 
-- `POST /api/v1/auth/refresh`, `GET /me`
-- Resend verification OTP
-- Forgot / reset password (field model đã dự phòng)
+- `POST /api/v1/auth/refresh` (cookie path đã chuẩn bị)
+- Resend OTP, forgot/reset password
 - Rate limit auth
-- Role trên User (`authorize` middleware đã sẵn)
-- Hash OTP at rest (hiện so sánh plain + TTL ngắn)
-- Feature modules khác (project, website, …)
-- Tests / ESLint config thực tế
+- Role trên User + dùng `authorize`
+- AI generation trong `project.service.runBackgroundGeneration`
+- Tests / ESLint-Prettier config thực tế
 
 ## Scripts
 
@@ -193,7 +191,7 @@ POST /login
 "paths": { "@/*": ["./src/*"] }
 ```
 
-Import dùng `@/` + đuôi `.js` (ESM / `nodenext`). Build rewrite bằng `tsc-alias`.
+Import dùng `@/` + đuôi `.js`. Ưu tiên barrel: `@/middlewares/index.js`, `@/errors/index.js`.
 
 ## Stack
 
@@ -203,22 +201,21 @@ Import dùng `@/` + đuôi `.js` (ESM / `nodenext`). Build rewrite bằng `tsc-a
 | `zod` | Validate |
 | `mongoose` | MongoDB |
 | `jsonwebtoken` | JWT |
-| `bcryptjs` | Password hash |
+| `bcryptjs` | Password |
 | `nodemailer` | SMTP |
 | `cors` / `helmet` / `morgan` / `cookie-parser` | HTTP middleware |
-| `dotenv` | Load `.env` (trong `config/env.ts`) |
+| `dotenv` | Load `.env` (`config/env.ts`) |
 
-## Env (`.env` / `.env.example`)
+## Env
 
 | Biến | Mục đích |
 |------|----------|
-| `NODE_ENV` | `development` / `production` |
-| `PORT` | Listen port |
+| `NODE_ENV` / `PORT` | Runtime |
 | `FRONTEND_DEV_ORIGINS` / `FRONTEND_PROD_ORIGINS` | CORS |
-| `MONGODB_URI` | Mongo connection |
+| `MONGODB_URI` | Mongo |
 | `JWT_SECRET` / `JWT_EXPIRES_IN` | Access token |
 | `JWT_REFRESH_SECRET` / `JWT_REFRESH_EXPIRES_IN` | Refresh token |
-| `SMTP_*` | Brevo / SMTP relay |
-| `APP_NAME` / `APP_LOGO_URL` / `APP_SUPPORT_EMAIL` | Brand trong email template |
+| `SMTP_*` | Mail |
+| `APP_NAME` / `APP_LOGO_URL` / `APP_SUPPORT_EMAIL` | Brand email |
 
 Đọc qua `env` — feature code không gọi `process.env` trực tiếp.
